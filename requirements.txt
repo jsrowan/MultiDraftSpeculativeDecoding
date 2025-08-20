@@ -1,0 +1,6 @@
+accelerate
+transformers
+numpy
+scipy
+tqdm
+datasets
