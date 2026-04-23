@@ -1,0 +1,45 @@
+{
+    "draft_model": "meta-llama/Llama-3.2-1B-Instruct",
+    "target_model": "meta-llama/Llama-3.1-8B-Instruct",
+    "datasets": ["openai/gsm8k", "openai/openai_humaneval",
+                 "google-research-datasets/mbpp"],
+    "num_test_prompts": 200,
+    "gen_length": 128,
+    "configurations": [
+        {
+            "name": "specinfer_10_10",
+            "strategy": "specinfer", "max_draft_len": 5, "max_num_drafts": 2,
+            "temperature": [2.0, 1.0, 1.0]
+        },
+        {
+            "name": "specinfer_05_10",
+            "strategy": "specinfer", "max_draft_len": 5, "max_num_drafts": 2,
+            "temperature": [2.0, 0.5, 1.0]
+        },
+        {
+            "name": "specinfer_10_05",
+            "strategy": "specinfer", "max_draft_len": 5, "max_num_drafts": 2,
+            "temperature": [2.0, 1.0, 0.5]
+        },
+        {
+            "name": "invariant_10_10",
+            "strategy": "invariant_multi_draft", "max_draft_len": 5, "max_num_drafts": 2,
+            "temperature": [2.0, 1.0, 1.0]
+        },
+        {
+            "name": "invariant_05_10",
+            "strategy": "invariant_multi_draft", "max_draft_len": 5, "max_num_drafts": 2,
+            "temperature": [2.0, 0.5, 1.0]
+        },
+        {
+            "name": "invariant_10_05",
+            "strategy": "invariant_multi_draft", "max_draft_len": 5, "max_num_drafts": 2,
+            "temperature": [2.0, 1.0, 0.5]
+        },
+        {
+            "name": "single_draft_5_1",
+		    "strategy": "single_draft", "max_draft_len": 5, "max_num_drafts": 1,
+	        "temperature": [2.0, 1.0]
+        }
+    ]
+}

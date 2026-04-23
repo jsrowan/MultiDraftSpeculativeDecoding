@@ -1,6 +1,6 @@
 {
-    "draft_model": "model-weights/Qwen2.5-0.5B-Instruct",
-    "target_model": "model-weights/Qwen2.5-7B-Instruct",
+    "draft_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "target_model": "Qwen/Qwen2.5-7B-Instruct",
     "datasets": ["openai/gsm8k", "openai/openai_humaneval",
                  "facebook/natural_reasoning", "ucinlp/drop", 
                  "google-research-datasets/mbpp"],

@@ -1,6 +1,11 @@
-accelerate
-transformers
+accelerate==1.9.0
+transformers==4.55.0
+evaluate
 numpy
 scipy
 tqdm
 datasets
+pyarrow
+torch
+torchvision
+rouge-score

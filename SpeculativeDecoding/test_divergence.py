@@ -5,6 +5,7 @@ from strategy import SingleDraftStrategy, SpecInferStrategy, SpecTrStrategy
 from strategy import InvariantSingleDraftStrategy, InvariantMultiDraftStrategy, StrongMultiDraftStrategy
 from tqdm import tqdm
 from datetime import datetime
+import evaluate
 import argparse
 import json
 import os
@@ -13,7 +14,7 @@ import torch
 import csv
 import numpy as np
 
-WARMUP = 10
+rouge = evaluate.load("rouge")
 
 def seed_everything(seed):
     random.seed(seed)
@@ -63,58 +64,53 @@ def create_prompt(inputs, dset_name):
         ]
     return prompt
 
-def test_config(config, model_small, model_large, tokenizer, dset, gen_length, num_tests, writer, dset_name):
-    max_num_drafts = config['max_num_drafts']
-    max_draft_len = config['max_draft_len']
-    temperature = config['temperature']
+def test_config(config, model_small, model_large, tokenizer, dset, gen_length, num_tests, writer, dset_name, seed):
+    max_draft_len = 4
+    max_num_drafts = 2
 
-    if config['strategy'] == 'single_draft':
-        strategy = SingleDraftStrategy(model_large, model_small, tokenizer, max_draft_len, 1)
-    elif config['strategy'] == 'specinfer':
+    if config['strategy'] == 'specinfer':
         strategy = SpecInferStrategy(model_large, model_small, tokenizer, max_draft_len, max_num_drafts)
-    elif config['strategy'] == 'spectr':
-        strategy = SpecTrStrategy(model_large, model_small, tokenizer, max_draft_len, max_num_drafts)
-    elif config['strategy'] == 'invariant':
-        strategy = InvariantSingleDraftStrategy(model_large, model_small, tokenizer, max_draft_len, 1)
+        generator = SpeculativeGenerator(strategy)
     elif config['strategy'] == 'invariant_multi_draft':
         strategy = InvariantMultiDraftStrategy(model_large, model_small, tokenizer, max_draft_len, max_num_drafts)
+        generator = InvariantGenerator(strategy)
     elif config['strategy'] == 'strong_multi_draft':
         strategy = StrongMultiDraftStrategy(model_large, model_small, tokenizer, max_draft_len, max_num_drafts)
-
-    if config['strategy'] == 'basic':
-        # Don't use speculative decoding
-        generator = BasicGenerator(model_large)
-    elif config['strategy'] == 'invariant' or config['strategy'] == 'invariant_multi_draft' or config['strategy'] == 'strong_multi_draft':
         generator = InvariantGenerator(strategy)
-    else:
-        generator = SpeculativeGenerator(strategy)
-
-    for i in tqdm(range(WARMUP), total=WARMUP, desc="Warming up"):
-        prompt = create_prompt(dset[i], dset_name)
-        input_ids = tokenizer.apply_chat_template(prompt, add_generation_prompt=True, 
-                                                  return_tensors='pt').to(model_large.device)
-        outputs = generator(input_ids=input_ids, eos_token_id=tokenizer.eos_token_id, 
-                            max_new_tokens=gen_length, temperature=temperature)
     
     for i in tqdm(range(num_tests), total=num_tests, desc="Running tests"):
         prompt = create_prompt(dset[i], dset_name)
         input_ids = tokenizer.apply_chat_template(prompt, add_generation_prompt=True, 
                                               return_tensors='pt').to(model_large.device)
+        input_ids_length = input_ids.size(-1)
+        
+        seed_everything(seed)
         outputs = generator(input_ids=input_ids, eos_token_id=tokenizer.eos_token_id, 
-                            max_new_tokens=gen_length, temperature=temperature)
+                            max_new_tokens=gen_length, temperature=[1.0, 1.0, 1.0])
+        output_str_1 = tokenizer.decode(outputs.sequences[0][input_ids_length:(input_ids_length + gen_length - 28)], skip_special_tokens=True)
+        
+        seed_everything(seed)
+        outputs = generator(input_ids=input_ids, eos_token_id=tokenizer.eos_token_id, 
+                            max_new_tokens=gen_length, temperature=[1.0, 0.5, 0.5])
+        output_str_2 = tokenizer.decode(outputs.sequences[0][input_ids_length:(input_ids_length + gen_length - 8)], skip_special_tokens=True)
+                    
+        # Get pairwise scores
+        score_ab = rouge.compute(predictions=[output_str_1], references=[output_str_2])
+        score_ba = rouge.compute(predictions=[output_str_2], references=[output_str_1])
+        rouge1 = (score_ab['rouge1'] + score_ba['rouge1']) / 2
+        rouge2 = (score_ab['rouge2'] + score_ba['rouge2']) / 2
+        rougeL = (score_ab['rougeL'] + score_ba['rougeL']) / 2
+
         dict = {
             'config_name': config['name'],
             'test_num': i,
-            'acceptance_rate': outputs.acceptance_rate, 
-            'token_rate': outputs.token_rate, 
-            'avg_generation_time': outputs.avg_generation_time, 
-            'avg_verification_time': outputs.avg_verification_time, 
-            'num_invocations': outputs.num_invocations, 
-            'total_time': outputs.total_time
+            'rouge1': rouge1, 
+            'rouge2': rouge2, 
+            'rougeL': rougeL
         }
         writer.writerow(dict)
 
-def run_test(test, fname):
+def run_test(test, fname, seed):
     model_name_large = test['target_model']
     tokenizer = AutoTokenizer.from_pretrained(model_name_large)
     model_large = AutoModelForCausalLM.from_pretrained(model_name_large, device_map='auto', 
@@ -148,8 +144,7 @@ def run_test(test, fname):
             num_tests = len(dset)
         
         csv_fname = f'{fname}_{dset_name.split("/")[-1]}.csv'
-        field_names = ['config_name', 'test_num', 'acceptance_rate', 'token_rate', 'avg_generation_time', 
-                       'avg_verification_time', 'num_invocations', 'total_time']
+        field_names = ['config_name', 'test_num', 'rouge1', 'rouge2', 'rougeL']
         
         with open(csv_fname, 'w', newline='') as ofp:
             writer = csv.DictWriter(ofp, fieldnames=field_names)
@@ -157,7 +152,7 @@ def run_test(test, fname):
 
             for config in test['configurations']:
                 test_config(config, model_small, model_large, tokenizer, dset, gen_length, num_tests,
-                            writer, dset_name)
+                            writer, dset_name, seed)
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
@@ -170,7 +165,6 @@ if __name__ == '__main__':
         help='PyTorch random seed'
     )
     args = parser.parse_args()
-    seed_everything(args.seed)
 
     now = datetime.now()
     formatted_time = now.strftime('%Y-%m-%d-%H%M')
@@ -178,5 +172,5 @@ if __name__ == '__main__':
 
     with open(args.test_script) as fp:
         j = json.load(fp)
-        run_test(j, fname)
-
+        run_test(j, fname, args.seed)
+     

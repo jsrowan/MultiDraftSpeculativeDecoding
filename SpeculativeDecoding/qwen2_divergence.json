@@ -1,0 +1,18 @@
+{
+    "draft_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "target_model": "Qwen/Qwen2.5-7B-Instruct",
+    "datasets": ["openai/gsm8k", "openai/openai_humaneval", "facebook/natural_reasoning", "google-research-datasets/mbpp"],
+    "num_test_prompts": 200,
+    "gen_length": 128,
+    "configurations": [
+        {
+            "name": "specinfer", "strategy": "specinfer"
+        },
+        {
+            "name": "invariant", "strategy": "invariant_multi_draft"
+        },
+        {
+            "name": "strong_invariant", "strategy": "strong_multi_draft"
+        }
+    ]
+}

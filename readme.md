@@ -1,16 +1,23 @@
-## Python Environment Setup
+## Code
 
 To replicate the Python environment used for the experiments, first install the appropriate version of PyTorch for your system from https://pytorch.org/get-started/locally/.
-Then, go to the `code` folder and run
+Then, run
 ```
-pip install -r requirements.txt
+pip install requirements.txt
 ```
-
-## Speculative Decoding Experiments Script
-
-Executing `run_all.sh` in the `code/SpeculativeDecoding` directory will run all the tests used in the paper.
-To run the script, you will need to do `chmod +x run_all.sh` to make it executable.
-Before doing so, please download the model weights and associated files for Qwen2.5-0.5B and Qwen2.5-7B.
-This can be done by executing the following commands in the `code/SpeculativeDecoding/model-weights` directory:
-    - `git clone https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct`
-    - `git clone https://huggingface.co/Qwen/Qwen2.5-7B-Instruct`
+We provide code for the three experiments used in the paper:
+1. **Multi-draft speculative decoding.** 
+  Executing `run_all_eval.sh` in the `SpeculativeDecoding` directory will run the speculative decoding benchmarks.
+  `run_all_divergence.sh` will run the ROUGE score tests on decoding consistency.
+  The models used will download automatically from Huggingface to your `HF_HOME` directory.
+2. **Compression experiments on a synthetic Gaussian source.** 
+  Run `test_gaussian.py` in the `code/GaussianSource` directory.
+  We run this script 10 times to obtain our results.
+  The results are not deterministic and may differ slightly from those shown in the paper.
+3. **Distributed image compression on MNIST and CIFAR-10.** 
+  To train the models, run `vae_training.py` in the `code/ImageCompression` directory, using the `--dataset {mnist,cifar}` flag to switch between datasets.
+  This will populate the `model` folder with trained models.
+  Then, run `vae_testing.py` to use the models to perform the compression experiments. 
+  The `--dataset {mnist,cifar}` and `--scheme {baseline,gls}` flags allow you to test on MNIST or CIFAR-10 using the baseline or GLS schemes.
+  We run this script 5 times to get our results.
+  The results are not deterministic and may differ slightly from those shown in the paper.
