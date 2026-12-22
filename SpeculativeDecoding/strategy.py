@@ -627,13 +627,16 @@ class InvariantMultiDraftStrategy:
             if torch.all(rejected_mask):
                 break
 
-        # See if we have accepted all the drafts
-        if not torch.all(rejected_mask):
+        if torch.all(rejected_mask):
+            # Algorithm 2, line 12. On a miss the current target draw is
+            # already known. Drawing again would bias it toward draft hits.
+            last_token = target_ids[alive_group_id].unsqueeze(0)
+        else:
+            # Line 13. Only the drafts that matched every step are active.
             depth = self.max_draft_len
+            bonus_noise = rn[depth, ~rejected_mask, :].amax(dim=0)
+            last_token = gumbel_sample(logits[alive_group_id, depth], bonus_noise).unsqueeze(0)
 
-        #target_noise, _ = torch.max(rn[depth, :, :], dim=0)
-        #last_token = gumbel_sample(logits[alive_group_id, depth], target_noise).unsqueeze(0)
-        last_token = gumbel_sample(logits[alive_group_id, depth]).unsqueeze(0)
         input_ids = input_ids[alive_group_id, :(input_len - self.max_draft_len + depth)]
         input_ids = torch.cat((input_ids, last_token)).unsqueeze(0)
 
